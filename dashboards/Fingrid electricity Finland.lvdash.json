@@ -1,0 +1,587 @@
+{
+  "datasets": [
+    {
+      "name": "3437bb04",
+      "displayName": "hourly_14d",
+      "queryLines": [
+        "SELECT hour_local, consumption_mwh, forecast_mwh, forecast_error_pct\r\n",
+        "FROM fingrid.gold.fact_energy_hourly\r\n",
+        "WHERE hour_start_utc >= (SELECT MAX(hour_start_utc) FROM fingrid.gold.fact_energy_hourly) - INTERVAL 14 DAYS"
+      ]
+    },
+    {
+      "name": "21d341ee",
+      "displayName": "anomalies",
+      "queryLines": [
+        "SELECT t.hour_local, t.consumption_mwh, t.baseline_mean_mwh, t.z_score, f.forecast_mwh,\r\n",
+        "  f.forecast_error_pct\r\n",
+        "FROM fingrid.gold.energy_trends_hourly t\r\n",
+        "JOIN fingrid.gold.fact_energy_hourly f USING (hour_start_utc)\r\n",
+        "WHERE t.is_anomaly\r\n",
+        "ORDER BY t.hour_local DESC"
+      ]
+    },
+    {
+      "name": "2cfd4f1a",
+      "displayName": "ai_summary",
+      "queryLines": [
+        "SELECT date_local, \r\n",
+        "CONCAT('<div style=\"white-space: normal\">', ai_summary, '</div>') AS ai_summary\r\n",
+        "FROM fingrid.gold.energy_daily_ai_summary\r\n",
+        "ORDER BY date_local DESC LIMIT 7"
+      ]
+    },
+    {
+      "name": "2c811663",
+      "displayName": "latest_day",
+      "queryLines": [
+        "SELECT\r\n",
+        "  date_local,\r\n",
+        "  consumption_mwh,\r\n",
+        "  ROUND(100 * (consumption_mwh / prev_7d_avg_mwh - 1), 1) AS vs_prev_7d_pct,\r\n",
+        "  forecast_mape_pct,\r\n",
+        "  net_import_mwh,\r\n",
+        "  (SELECT SUM(anomaly_hours) FROM fingrid.gold.energy_daily_ai_summary) AS anomaly_hours_30d\r\n",
+        "FROM fingrid.gold.energy_daily_ai_summary\r\n",
+        "ORDER BY date_local DESC\r\n",
+        "LIMIT 1"
+      ]
+    },
+    {
+      "name": "7483683b",
+      "displayName": "daily_30d",
+      "queryLines": [
+        "SELECT\r\n",
+        "  date_local,\r\n",
+        "  net_import_mwh,\r\n",
+        "  CASE WHEN net_import_mwh >= 0 THEN 'Import' ELSE 'Export' END AS direction\r\n",
+        "FROM fingrid.gold.energy_daily_summary\r\n",
+        "WHERE hours >= 23\r\n",
+        "  AND date_local >= date_sub((SELECT max(date_local) FROM fingrid.gold.energy_daily_summary WHERE hours >= 23), 29)\r\n",
+        "ORDER BY date_local"
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "name": "ad501129",
+      "displayName": "Overview",
+      "layout": [
+        {
+          "widget": {
+            "name": "consumption-last-full-day-mwh",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "2c811663",
+                  "fields": [
+                    {
+                      "name": "sum(consumption_mwh)",
+                      "expression": "SUM(`consumption_mwh`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "Consumption, last full day (MWh)",
+                  "fields": []
+                }
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(consumption_mwh)"
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 1,
+            "width": 3,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "681c050f",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "2c811663",
+                  "fields": [
+                    {
+                      "name": "sum(anomaly_hours_30d)",
+                      "expression": "SUM(`anomaly_hours_30d`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "Anomaly hours, last 30 days",
+                  "fields": []
+                }
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(anomaly_hours_30d)"
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 9,
+            "y": 1,
+            "width": 3,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "79ed4416",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "2c811663",
+                  "fields": [
+                    {
+                      "name": "sum(forecast_mape_pct)",
+                      "expression": "SUM(`forecast_mape_pct`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "Forecast error, MAPE (%)",
+                  "fields": []
+                }
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(forecast_mape_pct)",
+                  "formatTemplate": "{{ @formatted }}%"
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 1,
+            "width": 3,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "4b6830ed",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "2c811663",
+                  "fields": [
+                    {
+                      "name": "vs_prev_7d_pct",
+                      "expression": "`vs_prev_7d_pct`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "vs previous 7 days (%)",
+                  "fields": []
+                }
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "vs_prev_7d_pct",
+                  "formatTemplate": "{{ @formatted }}%"
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 1,
+            "width": 3,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "hourly-consumption-vs-fingrid-forecast-last-14-days-mwh",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "3437bb04",
+                  "fields": [
+                    {
+                      "name": "hour_local",
+                      "expression": "`hour_local`"
+                    },
+                    {
+                      "name": "sum(consumption_mwh)",
+                      "expression": "SUM(`consumption_mwh`)"
+                    },
+                    {
+                      "name": "sum(forecast_mwh)",
+                      "expression": "SUM(`forecast_mwh`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "showDescription": false,
+                "title": {
+                  "value": "Hourly consumption vs Fingrid forecast, last 14 days (MWh)",
+                  "fields": []
+                },
+                "description": {
+                  "value": "Sum of consumption\\_mwh",
+                  "fields": []
+                }
+              },
+              "version": 3,
+              "widgetType": "line",
+              "encodings": {
+                "x": {
+                  "fieldName": "hour_local",
+                  "axis": {
+                    "title": "Hour (Finnish time)"
+                  },
+                  "scale": {
+                    "type": "temporal"
+                  }
+                },
+                "y": {
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "fields": [
+                    {
+                      "fieldName": "sum(consumption_mwh)",
+                      "displayName": "Actual consumption"
+                    },
+                    {
+                      "fieldName": "sum(forecast_mwh)",
+                      "displayName": "Fingrid forecast"
+                    }
+                  ],
+                  "axis": {
+                    "title": "MWh"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 3,
+            "width": 12,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "daily-net-import-export-last-30-days-mwh",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "7483683b",
+                  "fields": [
+                    {
+                      "name": "direction",
+                      "expression": "`direction`"
+                    },
+                    {
+                      "name": "daily(date_local)",
+                      "expression": "DATE_TRUNC(\"DAY\", `date_local`)"
+                    },
+                    {
+                      "name": "sum(net_import_mwh)",
+                      "expression": "SUM(`net_import_mwh`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "*Daily net import (+) / export (−), last 30 days (MWh)*",
+                  "fields": []
+                }
+              },
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "daily(date_local)",
+                  "scale": {
+                    "type": "temporal"
+                  }
+                },
+                "y": {
+                  "fieldName": "sum(net_import_mwh)",
+                  "displayName": "MWh",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "color": {
+                  "fieldName": "direction",
+                  "scale": {
+                    "type": "categorical",
+                    "mappings": [
+                      {
+                        "value": "Export",
+                        "color": {
+                          "themeColorType": "visualizationColors",
+                          "position": 3
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 8,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "latest-anomaly-hours-z-greater-4-vs-same-hour-previous-14-days",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "21d341ee",
+                  "fields": [
+                    {
+                      "name": "hour_local",
+                      "expression": "`hour_local`"
+                    },
+                    {
+                      "name": "consumption_mwh",
+                      "expression": "`consumption_mwh`"
+                    },
+                    {
+                      "name": "baseline_mean_mwh",
+                      "expression": "`baseline_mean_mwh`"
+                    },
+                    {
+                      "name": "z_score",
+                      "expression": "`z_score`"
+                    },
+                    {
+                      "name": "forecast_mwh",
+                      "expression": "`forecast_mwh`"
+                    },
+                    {
+                      "name": "forecast_error_pct",
+                      "expression": "`forecast_error_pct`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "*Latest anomaly hours (|z| > 4 vs same hour, previous 14 weekdays/weekend days)*",
+                  "fields": []
+                }
+              },
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "hour_local"
+                  },
+                  {
+                    "fieldName": "consumption_mwh"
+                  },
+                  {
+                    "fieldName": "baseline_mean_mwh"
+                  },
+                  {
+                    "fieldName": "z_score"
+                  },
+                  {
+                    "fieldName": "forecast_mwh"
+                  },
+                  {
+                    "fieldName": "forecast_error_pct"
+                  }
+                ]
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 8,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "ai-written-daily-summary-llama-3-3-70b-via-ai-query-numbers-fro",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "2cfd4f1a",
+                  "fields": [
+                    {
+                      "name": "date_local",
+                      "expression": "`date_local`"
+                    },
+                    {
+                      "name": "ai_summary",
+                      "expression": "`ai_summary`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "*AI-written daily summary (Llama 3.3 70B via ai\\_query; numbers from gold)*",
+                  "fields": []
+                }
+              },
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "date_local"
+                  },
+                  {
+                    "fieldName": "ai_summary",
+                    "formatTemplate": "{{ @formatted }}",
+                    "style": {
+                      "type": "html",
+                      "highlightLinks": false
+                    }
+                  }
+                ]
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 14,
+            "width": 12,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "d678294a",
+            "spec": {
+              "widgetType": "text",
+              "version": 1,
+              "encodings": {
+                "text": {
+                  "lines": [
+                    "**Finnish electricity**, Fingrid open data (CC BY 4.0). Gold tables built in Databricks; times in Finnish local time."
+                  ],
+                  "fields": []
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 12,
+            "height": 1
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1"
+    }
+  ],
+  "uiSettings": {
+    "theme": {
+      "widgetHeaderAlignment": "ALIGNMENT_UNSPECIFIED"
+    },
+    "applyModeEnabled": false
+  }
+}
